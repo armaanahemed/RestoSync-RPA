@@ -3,6 +3,8 @@
 **Hybrid Multi-Portal Menu & Out-of-Stock Sync RPA Orchestrator**
 
 > **Demo Video:** Watch the captioned 55-second "Dinner Rush Torture Test" in [`demo.mp4`](./demo.mp4) (multi-intent Hinglish sync, 5-min idempotency block, Pydantic v2 invalid-price guardrail, Chaos Mode self-healing, live SQLite audit monitor, and CSV export).
+>
+> **Architecture Deep-Dive:** See [`architecture.md`](./architecture.md) for the full 5-stage system design, SQLite schema, idempotency formula, exception matrix, and repository layout.
 
 A **₹0 local-execution** (`DRY_RUN=true`) hybrid automation system that propagates restaurant menu availability and price updates from a single English/Hinglish manager command across **5 synchronized targets**:
 
@@ -13,6 +15,25 @@ A **₹0 local-execution** (`DRY_RUN=true`) hybrid automation system that propag
 5. **Voice AI Knowledge Base** (`voice_kb` - atomic overwrite of `artifacts/voice_agent_menu.json` and `.md`)
 
 Inspired by UiPath REFramework enterprise patterns, the orchestrator enforces strict separation between **BusinessRuleException (0 retries)** and **SystemException (up to 3 retries with 2s/4s/8s exponential backoff)**, **5-minute SHA-256 idempotency deduplication**, **screenshot evidence capture**, and **CSV audit log exports**.
+
+---
+
+## Important Numbers
+
+| Metric | Value | Notes |
+|---|---|---|
+| **Local Execution Cost** | `₹0` | `DRY_RUN=true` default + offline Hinglish/English regex parser (no API key required) |
+| **Synchronized Targets** | `5` | `urbanpiper`, `petpooja`, `aggregator_rpa`, `storefront_rpa`, `voice_kb` |
+| **Canonical Menu Catalog** | `15` dishes | `3` categories (`Starters`: 5, `Mains`: 6, `Breads`: 4) mapped to UrbanPiper & Petpooja SKUs |
+| **Local Service Ports** | `3` | `8000` (Control Room), `8001` (Aggregator SPA), `8002` (Legacy Storefront) |
+| **Idempotency Window** | `5 min` (`300 s`) | SHA-256 hash bucketed key enforced by SQLite `UNIQUE` constraint |
+| **Price Guardrail** | `0 < price ≤ ₹10,000` | Pydantic v2 rejects invalid prices before any DB/API/browser call |
+| **Retry Policy** | `0` / `3` retries | `BusinessRuleException`: **0 retries** · `SystemException`: **3 retries** (`2s / 4s / 8s` backoff) |
+| **Verification Suite** | `7 / 7` PASS | All 7 blueprint scenarios verified + Robot Framework `2 / 2` PASS + `0` console/HTTP 4xx–5xx errors |
+| **Invalid-Price Rejection** | `~3 ms` | Verified live (`VALIDATION_ERROR`, `0` DB rows added, `0` calls launched) |
+| **Duplicate Block Latency** | `~63–95 ms` | Verified live (`DUPLICATE`, `0` redundant executions) |
+| **Multi-Intent Sync (Headless)** | `~13.4 s` | 2 Hinglish tasks fanned out across 5 targets (`10/10` jobs verified `SUCCESS`) |
+| **Audit Table Schema** | `14` columns | Persisted in SQLite `rpa_jobs` (WAL mode) and exported to timestamped CSV reports |
 
 ---
 
