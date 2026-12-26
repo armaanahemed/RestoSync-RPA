@@ -21,37 +21,37 @@ Inspired by UiPath REFramework enterprise patterns, the orchestrator enforces st
 ```mermaid
 flowchart TB
     subgraph S1["1. Ingress Channels"]
-        UI["1-Click Control Room\n(server.py :8000)"]
-        CLI["Rich CLI Runner\n(trigger_bot.py)"]
-        BOT["Robot Framework\n(tasks.robot)"]
-        WH["Telegram / WhatsApp\nWebhooks"]
+        UI["1-Click Control Room<br/>(server.py :8000)"]
+        CLI["Rich CLI Runner<br/>(trigger_bot.py)"]
+        BOT["Robot Framework<br/>(tasks.robot)"]
+        WH["Telegram / WhatsApp<br/>Webhooks"]
     end
 
     subgraph S2["2. Cognitive NLP Parser & Guardrails (rpa_engine/parser.py)"]
-        LLM["Optional Gemini / OpenRouter LLM\n(when API key configured)"]
-        REG["Offline English + Hinglish Regex\n(Rs.0 default fallback)"]
-        PYD["Pydantic v2 MenuTask Validation\n(0 < price <= 10,000)"]
+        LLM["Optional Gemini / OpenRouter LLM<br/>(when API key configured)"]
+        REG["Offline English + Hinglish Regex<br/>(Rs.0 default fallback)"]
+        PYD["Pydantic v2 MenuTask Validation<br/>(0 &lt; price &lt;= 10,000)"]
     end
 
     subgraph S3["3. Durable Queue & Idempotency (rpa_engine/queue_manager.py)"]
-        KEY["SHA-256 Idempotency Key\n(5-minute time bucket)"]
-        DB[("SQLite rpa_jobs\n(WAL mode)")]
+        KEY["SHA-256 Idempotency Key<br/>(5-minute time bucket)"]
+        DB[("SQLite rpa_jobs<br/>(WAL mode)")]
     end
 
     subgraph S4["4. Parallel Hybrid Execution (asyncio.gather)"]
-        UP["UrbanPiper API Adapter\n(DRY_RUN=true / Live HTTP)"]
-        PP["Petpooja API Adapter\n(DRY_RUN=true / Live HTTP)"]
-        AG["Aggregator RPA Worker\nPlaywright -> :8001\n(Chaos Self-Healing)"]
-        SF["Storefront RPA Worker\nPlaywright -> :8002\n(Tabbed HTML Table)"]
-        VK["Voice AI KB Sync\nAtomic JSON + MD Write"]
+        UP["UrbanPiper API Adapter<br/>(DRY_RUN=true / Live HTTP)"]
+        PP["Petpooja API Adapter<br/>(DRY_RUN=true / Live HTTP)"]
+        AG["Aggregator RPA Worker<br/>Playwright -> :8001<br/>(Chaos Self-Healing)"]
+        SF["Storefront RPA Worker<br/>Playwright -> :8002<br/>(Tabbed HTML Table)"]
+        VK["Voice AI KB Sync<br/>Atomic JSON + MD Write"]
     end
 
     subgraph S5["5. REFramework Exceptions & Audit Outputs"]
-        BRE["BusinessRuleException\n(0 retries -> BUSINESS_ERROR)"]
-        SYE["SystemException\n(3 retries: 2s / 4s / 8s)"]
-        PNG["PNG Screenshots\nartifacts/screenshots/"]
-        CSV["Timestamped Audit CSV\nartifacts/audit_logs/"]
-        KB["Voice AI Menu Files\nvoice_agent_menu.{json,md}"]
+        BRE["BusinessRuleException<br/>(0 retries -> BUSINESS_ERROR)"]
+        SYE["SystemException<br/>(3 retries: 2s / 4s / 8s)"]
+        PNG["PNG Screenshots<br/>artifacts/screenshots/"]
+        CSV["Timestamped Audit CSV<br/>artifacts/audit_logs/"]
+        KB["Voice AI Menu Files<br/>voice_agent_menu.{json,md}"]
     end
 
     UI --> LLM
@@ -76,23 +76,23 @@ flowchart TB
 
 ```mermaid
 flowchart TD
-    A(["Manager Command\n(English or Hinglish)"]) --> B["Parse & Split Multi-Intent\n('aur', 'and', ',', ';', '&')"]
-    B --> C{"Pydantic v2\nValid?"}
-    C -- "No (e.g. price <= 0)" --> V["Return VALIDATION_ERROR\n0 DB rows · 0 API/Browser calls"]
-    C -- "Yes" --> D["Compute 5-min SHA-256\nIdempotency Key per Target"]
-    D --> E{"Already in\nrpa_jobs?"}
-    E -- "Yes (all targets)" --> DUP["Return DUPLICATE\nSkip redundant execution"]
-    E -- "No (new jobs)" --> F["Enqueue PENDING Jobs\nFan out via asyncio.gather"]
+    A(["Manager Command<br/>(English or Hinglish)"]) --> B["Parse & Split Multi-Intent<br/>('aur', 'and', ',', ';', '&')"]
+    B --> C{"Pydantic v2<br/>Valid?"}
+    C -- "No (price <= 0)" --> V["Return VALIDATION_ERROR<br/>0 DB rows · 0 API/Browser calls"]
+    C -- "Yes" --> D["Compute 5-min SHA-256<br/>Idempotency Key per Target"]
+    D --> E{"Already in<br/>rpa_jobs?"}
+    E -- "Yes (all targets)" --> DUP["Return DUPLICATE<br/>Skip redundant execution"]
+    E -- "No (new jobs)" --> F["Enqueue PENDING Jobs<br/>Fan out via asyncio.gather"]
 
     F --> G{"Worker Outcome"}
-    G -- "Verified OK" --> S["Mark SUCCESS\nSave external_ack_id"]
-    G -- "BusinessRuleException\n(Missing SKU / HTTP 400)" --> BE["Mark BUSINESS_ERROR\n0 retries · Flag manager"]
-    G -- "SystemException\n(Popup / Session / Timeout / 5xx)" --> H["Capture PNG Screenshot\nAuto-dismiss / Auto-relogin"]
+    G -- "Verified OK" --> S["Mark SUCCESS<br/>Save external_ack_id"]
+    G -- "BusinessRuleException<br/>(Missing SKU / HTTP 400)" --> BE["Mark BUSINESS_ERROR<br/>0 retries · Flag manager"]
+    G -- "SystemException<br/>(Popup / Session / Timeout / 5xx)" --> H["Capture PNG Screenshot<br/>Auto-dismiss / Auto-relogin"]
     H --> I{"Attempts < 3?"}
-    I -- "Yes" --> R["Set RETRYING\nBackoff: 2s -> 4s -> 8s"] --> G
-    I -- "No" --> SE["Mark SYSTEM_ERROR\nEligible for 1-Click Retry"]
+    I -- "Yes" --> R["Set RETRYING<br/>Backoff: 2s -> 4s -> 8s"] --> G
+    I -- "No" --> SE["Mark SYSTEM_ERROR<br/>Eligible for 1-Click Retry"]
 
-    S & BE & SE --> J["Export Timestamped CSV Audit Log\n& Refresh Control Room Monitor"]
+    S & BE & SE --> J["Export Timestamped CSV Audit Log<br/>& Refresh Control Room Monitor"]
 ```
 
 ### Workflow Summary
