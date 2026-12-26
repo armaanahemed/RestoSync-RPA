@@ -1,4 +1,6 @@
-# Hybrid Multi-Portal Menu & Out-of-Stock Sync RPA Orchestrator
+# RestoSync RPA
+
+**Hybrid Multi-Portal Menu & Out-of-Stock Sync RPA Orchestrator**
 
 > **Demo Video:** Watch the captioned 55-second "Dinner Rush Torture Test" in [`demo.mp4`](./demo.mp4) (multi-intent Hinglish sync, 5-min idempotency block, Pydantic v2 invalid-price guardrail, Chaos Mode self-healing, live SQLite audit monitor, and CSV export).
 
@@ -14,50 +16,94 @@ Inspired by UiPath REFramework enterprise patterns, the orchestrator enforces st
 
 ---
 
-## Architecture (5 Stages)
+## Architecture
 
-```text
-+------------------------------------------------------------------------------+
-| Stage 1: Ingress Channels                                                    |
-|   [1-Click Control Room :8000]  [CLI trigger_bot.py]  [Telegram/WhatsApp]    |
-+--------------------------------------+---------------------------------------+
-                                       |
-                                       v
-+------------------------------------------------------------------------------+
-| Stage 2: NLP Intent Parser (rpa_engine/parser.py)                            |
-|   Optional Gemini / OpenRouter LLM  -->  Offline English + Hinglish Regex    |
-|   Splits multi-intent commands ("aur", "and", ",", ";", "&")                 |
-|   Pydantic v2 MenuTask validation (rejects price <= 0 or > 10000)            |
-+--------------------------------------+---------------------------------------+
-                                       |
-                                       v
-+------------------------------------------------------------------------------+
-| Stage 3: Durable SQLite Queue & Idempotency (rpa_engine/queue_manager.py)    |
-|   Table: rpa_jobs (WAL mode, busy_timeout=10s)                               |
-|   SHA-256 idempotency key bucketed into 5-minute windows                     |
-+--------------------------------------+---------------------------------------+
-                                       |
-                                       v
-+------------------------------------------------------------------------------+
-| Stage 4: Parallel Hybrid Workers (asyncio.gather)                            |
-|   +-----------------+  +-----------------+  +-----------------------------+  |
-|   | urbanpiper API  |  | petpooja API    |  | aggregator_rpa (:8001)      |  |
-|   | (DRY_RUN=true)  |  | (DRY_RUN=true)  |  | Playwright + Chaos Recovery |  |
-|   +-----------------+  +-----------------+  +-----------------------------+  |
-|   +-----------------------------+  +--------------------------------------+  |
-|   | storefront_rpa (:8002)      |  | voice_kb (Atomic JSON + MD sync)     |  |
-|   | Playwright Tabbed Table     |  | artifacts/voice_agent_menu.{json,md} |  |
-|   +-----------------------------+  +--------------------------------------+  |
-+--------------------------------------+---------------------------------------+
-                                       |
-                                       v
-+------------------------------------------------------------------------------+
-| Stage 5: REFramework Exception Handling & Audit Trail                        |
-|   BusinessRuleException -> 0 retries -> status=BUSINESS_ERROR                |
-|   SystemException       -> 3 retries (2s, 4s, 8s) + PNG screenshot capture   |
-|   Timestamped CSV export -> artifacts/audit_logs/rpa_audit_*.csv             |
-+------------------------------------------------------------------------------+
+```mermaid
+flowchart TB
+    subgraph S1["1. Ingress Channels"]
+        UI["1-Click Control Room\n(server.py :8000)"]
+        CLI["Rich CLI Runner\n(trigger_bot.py)"]
+        BOT["Robot Framework\n(tasks.robot)"]
+        WH["Telegram / WhatsApp\nWebhooks"]
+    end
+
+    subgraph S2["2. Cognitive NLP Parser & Guardrails (rpa_engine/parser.py)"]
+        LLM["Optional Gemini / OpenRouter LLM\n(when API key configured)"]
+        REG["Offline English + Hinglish Regex\n(Rs.0 default fallback)"]
+        PYD["Pydantic v2 MenuTask Validation\n(0 < price <= 10,000)"]
+    end
+
+    subgraph S3["3. Durable Queue & Idempotency (rpa_engine/queue_manager.py)"]
+        KEY["SHA-256 Idempotency Key\n(5-minute time bucket)"]
+        DB[("SQLite rpa_jobs\n(WAL mode)")]
+    end
+
+    subgraph S4["4. Parallel Hybrid Execution (asyncio.gather)"]
+        UP["UrbanPiper API Adapter\n(DRY_RUN=true / Live HTTP)"]
+        PP["Petpooja API Adapter\n(DRY_RUN=true / Live HTTP)"]
+        AG["Aggregator RPA Worker\nPlaywright -> :8001\n(Chaos Self-Healing)"]
+        SF["Storefront RPA Worker\nPlaywright -> :8002\n(Tabbed HTML Table)"]
+        VK["Voice AI KB Sync\nAtomic JSON + MD Write"]
+    end
+
+    subgraph S5["5. REFramework Exceptions & Audit Outputs"]
+        BRE["BusinessRuleException\n(0 retries -> BUSINESS_ERROR)"]
+        SYE["SystemException\n(3 retries: 2s / 4s / 8s)"]
+        PNG["PNG Screenshots\nartifacts/screenshots/"]
+        CSV["Timestamped Audit CSV\nartifacts/audit_logs/"]
+        KB["Voice AI Menu Files\nvoice_agent_menu.{json,md}"]
+    end
+
+    UI --> LLM
+    CLI --> LLM
+    BOT --> CLI
+    WH --> LLM
+    LLM --> REG
+    REG --> PYD
+    PYD --> KEY
+    KEY --> DB
+    DB --> UP & PP & AG & SF & VK
+    UP & PP & AG & SF & VK --> BRE & SYE
+    SYE --> PNG
+    VK --> KB
+    BRE & SYE --> DB
+    DB --> CSV
 ```
+
+---
+
+## Execution & Self-Healing Workflow
+
+```mermaid
+flowchart TD
+    A(["Manager Command\n(English or Hinglish)"]) --> B["Parse & Split Multi-Intent\n('aur', 'and', ',', ';', '&')"]
+    B --> C{"Pydantic v2\nValid?"}
+    C -- "No (e.g. price <= 0)" --> V["Return VALIDATION_ERROR\n0 DB rows · 0 API/Browser calls"]
+    C -- "Yes" --> D["Compute 5-min SHA-256\nIdempotency Key per Target"]
+    D --> E{"Already in\nrpa_jobs?"}
+    E -- "Yes (all targets)" --> DUP["Return DUPLICATE\nSkip redundant execution"]
+    E -- "No (new jobs)" --> F["Enqueue PENDING Jobs\nFan out via asyncio.gather"]
+
+    F --> G{"Worker Outcome"}
+    G -- "Verified OK" --> S["Mark SUCCESS\nSave external_ack_id"]
+    G -- "BusinessRuleException\n(Missing SKU / HTTP 400)" --> BE["Mark BUSINESS_ERROR\n0 retries · Flag manager"]
+    G -- "SystemException\n(Popup / Session / Timeout / 5xx)" --> H["Capture PNG Screenshot\nAuto-dismiss / Auto-relogin"]
+    H --> I{"Attempts < 3?"}
+    I -- "Yes" --> R["Set RETRYING\nBackoff: 2s -> 4s -> 8s"] --> G
+    I -- "No" --> SE["Mark SYSTEM_ERROR\nEligible for 1-Click Retry"]
+
+    S & BE & SE --> J["Export Timestamped CSV Audit Log\n& Refresh Control Room Monitor"]
+```
+
+### Workflow Summary
+
+| Stage | Module | What Happens |
+|---|---|---|
+| **1. Trigger** | `server.py` / `trigger_bot.py` / webhooks | Accepts 1-click toggles, inline price edits, CLI runs, or English/Hinglish text commands. Control Room immediately clears any prior banner on edit and displays a live `RUNNING` indicator on submit. |
+| **2. Parse & Guard** | `rpa_engine/parser.py` | Splits multi-intent commands (e.g., `"Paneer Tikka 340 kar do aur Dal Makhani band karo"`) and validates strictly with Pydantic v2 (`0 < price <= 10,000`). Invalid input fails before touching SQLite, APIs, or browsers. |
+| **3. Deduplicate** | `rpa_engine/queue_manager.py` | Computes a 5-minute bucketed SHA-256 `idempotency_key` (`platform + item + action + price + bucket`). Identical clicks/messages inside 5 minutes return `DUPLICATE` with zero extra work. |
+| **4. Execute in Parallel** | `rpa_engine/orchestrator.py` | Fans out each task across enabled targets simultaneously via `asyncio.gather`: middleware APIs (`httpx`), modern SPA & legacy table UIs (Playwright), and atomic local Voice AI KB files. |
+| **5. Recover & Audit** | `rpa_engine/exceptions.py` | Separates `BusinessRuleException` (0 retries) from `SystemException` (auto-popup dismissal, session re-login, screenshot forensics, 3 retries with `2s/4s/8s` backoff), persists every state transition in SQLite, and exports a timestamped CSV audit report. |
 
 ---
 
