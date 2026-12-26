@@ -1,0 +1,107 @@
+[
+  {
+    "display_name": "Paneer Tikka",
+    "category": "Starters",
+    "price": 299.0,
+    "urbanpiper_ref_id": "UP-STR-001",
+    "petpooja_item_id": "PP-1001"
+  },
+  {
+    "display_name": "Chicken Tikka",
+    "category": "Starters",
+    "price": 320.0,
+    "urbanpiper_ref_id": "UP-STR-002",
+    "petpooja_item_id": "PP-1002"
+  },
+  {
+    "display_name": "Veg Samosa",
+    "category": "Starters",
+    "price": 140.0,
+    "urbanpiper_ref_id": "UP-STR-003",
+    "petpooja_item_id": "PP-1003"
+  },
+  {
+    "display_name": "Tandoori Chicken",
+    "category": "Starters",
+    "price": 380.0,
+    "urbanpiper_ref_id": "UP-STR-004",
+    "petpooja_item_id": "PP-1004"
+  },
+  {
+    "display_name": "Chilli Paneer",
+    "category": "Starters",
+    "price": 270.0,
+    "urbanpiper_ref_id": "UP-STR-005",
+    "petpooja_item_id": "PP-1005"
+  },
+  {
+    "display_name": "Mutton Biryani",
+    "category": "Mains",
+    "price": 420.0,
+    "urbanpiper_ref_id": "UP-MNS-006",
+    "petpooja_item_id": "PP-2001"
+  },
+  {
+    "display_name": "Dal Makhani",
+    "category": "Mains",
+    "price": 280.0,
+    "urbanpiper_ref_id": "UP-MNS-007",
+    "petpooja_item_id": "PP-2002"
+  },
+  {
+    "display_name": "Kosha Mangsho",
+    "category": "Mains",
+    "price": 450.0,
+    "urbanpiper_ref_id": "UP-MNS-008",
+    "petpooja_item_id": "PP-2003"
+  },
+  {
+    "display_name": "Butter Chicken",
+    "category": "Mains",
+    "price": 390.0,
+    "urbanpiper_ref_id": "UP-MNS-009",
+    "petpooja_item_id": "PP-2004"
+  },
+  {
+    "display_name": "Palak Paneer",
+    "category": "Mains",
+    "price": 310.0,
+    "urbanpiper_ref_id": "UP-MNS-010",
+    "petpooja_item_id": "PP-2005"
+  },
+  {
+    "display_name": "Chicken Biryani",
+    "category": "Mains",
+    "price": 350.0,
+    "urbanpiper_ref_id": "UP-MNS-011",
+    "petpooja_item_id": "PP-2006"
+  },
+  {
+    "display_name": "Butter Naan",
+    "category": "Breads",
+    "price": 60.0,
+    "urbanpiper_ref_id": "UP-BRD-012",
+    "petpooja_item_id": "PP-3001"
+  },
+  {
+    "display_name": "Garlic Naan",
+    "category": "Breads",
+    "price": 80.0,
+    "urbanpiper_ref_id": "UP-BRD-013",
+    "petpooja_item_id": "PP-3002"
+  },
+  {
+    "display_name": "Tandoori Roti",
+    "category": "Breads",
+    "price": 35.0,
+    "urbanpiper_ref_id": "UP-BRD-014",
+    "petpooja_item_id": "PP-3003"
+  },
+  {
+    "display_name": "Lachha Paratha",
+    "category": "Breads",
+    "price": 70.0,
+    "urbanpiper_ref_id": "UP-BRD-015",
+    "petpooja_item_id": "PP-3004"
+  }
+]

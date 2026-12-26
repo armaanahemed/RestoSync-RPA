@@ -1,0 +1,23 @@
+# Environment & Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime Artifacts (SQLite, Screenshots, CSVs, Voice KB, Mock Portal State)
+artifacts/rpa_queue.db*
+artifacts/screenshots/*.png
+artifacts/audit_logs/*.csv
+artifacts/voice_agent_menu.*
+artifacts/mock_*_state.json
+
+# Robot Framework Reports
+output.xml
+log.html
+report.html
