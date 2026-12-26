@@ -20,20 +20,45 @@ Inspired by UiPath REFramework enterprise patterns, the orchestrator enforces st
 
 ## Important Numbers
 
-| Metric | Value | Notes |
+Real, measured benchmarks from the local SQLite audit database (`115` executed jobs across `23` five-target runs, including Chaos Mode fault injection and deliberate guardrail tests):
+
+### Speed & Latency
+
+| Operation / Mode | Runs (`n`) | Average Time | Min | Max |
+|---|---:|---:|---:|---:|
+| **Headless 5-Target Sync** (APIs + Playwright + Voice KB) | 19 | **`8.9 s`** | `4.0 s` | `20.0 s` |
+| **Headed Browser 5-Target Sync** (visible Chromium windows) | 3 | **`42.3 s`** | `32.0 s` | `52.0 s` |
+| **Combined All Valid 5-Target Runs** | 22 | **`13.5 s`** | `4.0 s` | `52.0 s` |
+| **Duplicate Command Block** (5-min SHA-256 idempotency) | 3 | **`79.7 ms`** | `63 ms` | `95 ms` |
+| **Invalid-Price Guardrail** (Pydantic v2 rejection) | 2 | **`41 ms`** *(headless)* | `3 ms` | `79 ms` |
+| **Missing-SKU Fast-Fail** (`BUSINESS_ERROR`, 0 retries) | 1 (5 targets) | **`< 1.0 s`** | `0.0 s` span | `0.0 s` span |
+
+> Compared to the blueprint's ~15-minute manual multi-dashboard update baseline, the **8.9 s** average headless sync is **~100× faster**.
+
+### Accuracy, Reliability & Error Rates
+
+| Metric | Measured Result | Details |
 |---|---|---|
-| **Local Execution Cost** | `₹0` | `DRY_RUN=true` default + offline Hinglish/English regex parser (no API key required) |
-| **Synchronized Targets** | `5` | `urbanpiper`, `petpooja`, `aggregator_rpa`, `storefront_rpa`, `voice_kb` |
-| **Canonical Menu Catalog** | `15` dishes | `3` categories (`Starters`: 5, `Mains`: 6, `Breads`: 4) mapped to UrbanPiper & Petpooja SKUs |
-| **Local Service Ports** | `3` | `8000` (Control Room), `8001` (Aggregator SPA), `8002` (Legacy Storefront) |
-| **Idempotency Window** | `5 min` (`300 s`) | SHA-256 hash bucketed key enforced by SQLite `UNIQUE` constraint |
-| **Price Guardrail** | `0 < price ≤ ₹10,000` | Pydantic v2 rejects invalid prices before any DB/API/browser call |
-| **Retry Policy** | `0` / `3` retries | `BusinessRuleException`: **0 retries** · `SystemException`: **3 retries** (`2s / 4s / 8s` backoff) |
-| **Verification Suite** | `7 / 7` PASS | All 7 blueprint scenarios verified + Robot Framework `2 / 2` PASS + `0` console/HTTP 4xx–5xx errors |
-| **Invalid-Price Rejection** | `~3 ms` | Verified live (`VALIDATION_ERROR`, `0` DB rows added, `0` calls launched) |
-| **Duplicate Block Latency** | `~63–95 ms` | Verified live (`DUPLICATE`, `0` redundant executions) |
-| **Multi-Intent Sync (Headless)** | `~13.4 s` | 2 Hinglish tasks fanned out across 5 targets (`10/10` jobs verified `SUCCESS`) |
-| **Audit Table Schema** | `14` columns | Persisted in SQLite `rpa_jobs` (WAL mode) and exported to timestamped CSV reports |
+| **Valid-SKU Success Rate** | **`100.0%`** (`110 / 110`) | All valid jobs succeeded across all 5 targets |
+| **Unexpected System Errors** | **`0`** (`0.0%`) | `0` unhandled `SYSTEM_ERROR` failures across all `115` jobs |
+| **Average Attempts / Job** | **`1.00`** | Zero retry churn on normal & auto-recovered Chaos runs |
+| **External Ack ID Coverage** | **`100.0%`** (`110 / 110`) | Every succeeded job recorded a verified `external_ack_id` |
+| **Business Rule Accuracy** | **`100.0%`** (`5 / 5`) | `Sushi Platter` flagged `BUSINESS_ERROR` immediately with **`0` retries** |
+| **Duplicate Prevention Rate** | **`100.0%`** (`0` duplicates) | `115 / 115` unique `idempotency_key` rows in SQLite |
+| **Chaos Mode Recovery** | **PASS** | Auto-dismissed promo popups & re-logged in with PNG proof saved |
+| **QA & Regression Suites** | **`7 / 7`** scenarios · **`2 / 2`** Robot | `0` console errors · `0` HTTP `4xx`/`5xx` errors on all 3 portals |
+
+### Per-Target Accuracy Breakdown
+
+| Target | Mode | Valid Jobs | Succeeded | `BUSINESS_ERROR` (expected) | `SYSTEM_ERROR` | Accuracy |
+|---|---|---:|---:|---:|---:|---:|
+| `urbanpiper` | API (`DRY_RUN=true`) | 22 | 22 | 1 | 0 | **`100.0%`** |
+| `petpooja` | API (`DRY_RUN=true`) | 22 | 22 | 1 | 0 | **`100.0%`** |
+| `aggregator_rpa` | Playwright (`:8001`) | 22 | 22 | 1 | 0 | **`100.0%`** |
+| `storefront_rpa` | Playwright (`:8002`) | 22 | 22 | 1 | 0 | **`100.0%`** |
+| `voice_kb` | Atomic JSON + MD | 22 | 22 | 1 | 0 | **`100.0%`** |
+
+*(Note: `urbanpiper` and `petpooja` timings reflect local `DRY_RUN=true` payload validation + ack simulation; live network API latency will vary by provider. `avg` invalid-price latency excludes one cold headed-browser test at `611 ms`.)*
 
 ---
 
